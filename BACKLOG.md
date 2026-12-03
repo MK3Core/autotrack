@@ -508,3 +508,13 @@ against the sample C4S export (4 trips). Deferred:
   the distance rule; they could become their own "event" tag.
 - **Tuning on a one-way move.** Validate against a real cross-country move
   with overnight stops before adjusting the constants.
+
+## Remove the tar override
+
+`package.json` `overrides` forces `tar` ^8 under `@capacitor/cli`, which still
+asks for `tar` ^7.5.3 (as of Capacitor 9.0.0). Every 7.x release has open
+high-severity advisories (symlink escapes, PAX header injection) and the
+fixes are 8.0+ only. The CLI only calls `tar.extract({ file, cwd })` on its
+own bundled templates, which tar 8 handles unchanged. Drop the override once
+a Capacitor CLI release depends on tar 8 itself, or if a CLI upgrade starts
+using tar APIs that 8.0 removed (streams, callbacks, the `sync` option).
