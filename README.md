@@ -30,6 +30,10 @@ no account, server or internet connection.
   previous period (on all time, the last full calendar quarter against the
   one before) once there's enough history to compare, and each card shows a
   chart of distance, fuel economy, spending or price over time.
+- **Road trips.** Bursts of fillups far faster than the vehicle's usual pace
+  are recognized as road trips: bracketed in teal on the Log, and listed on
+  Reports with each trip's distance, days, stops, fuel cost and fuel economy
+  against everyday driving.
 - **Import / export.** Import backups from AutoTrack (.csv), Drivvo (.xlsx)
   and Fuelio (.csv). Export one .csv per vehicle with its details and full
   history; it opens in Excel or Sheets and imports back into AutoTrack.
@@ -86,6 +90,7 @@ Project layout:
 - `src/lib`: calculations, Reports stats, reminders, import/export, units,
   make logos
 - `src/db`: the Dexie database schema
+- `scripts`: dev checks against `test-data` (`npx tsx scripts/check-trips.ts`)
 - `src/assets/make-logos`: bundled manufacturer logos (see its `SOURCES.md`)
 - `android`: the Capacitor Android project
 

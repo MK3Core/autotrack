@@ -22,6 +22,7 @@ import {
   type ReportRange,
 } from '../lib/reports';
 import { unitsFor } from '../lib/units';
+import { detectTrips } from '../lib/trips';
 import { CHART, amount, money, rate, shortDate } from '../lib/reportFormat';
 import {
   CostSplit,
@@ -156,6 +157,17 @@ export default function Reports() {
   const mpgPoints = series
     .filter((f) => f.mpg !== null && !f.mpgOutlier && inPeriod(f.date, periods.current))
     .map((f) => ({ date: f.date, value: f.mpg as number }));
+  // Road trips that ended in the range, newest first, and how their tanks
+  // compare with everyday driving's tanks in the same range.
+  const allTrips = detectTrips(series).trips;
+  const trips = allTrips.filter((t) => inPeriod(t.endDate, periods.current)).reverse();
+  const tripStopIds = new Set(trips.flatMap((t) => t.fillups.slice(1).map((f) => f.id)));
+  const cleanTanks = series.filter((f) => f.mpg !== null && !f.mpgOutlier && inPeriod(f.date, periods.current));
+  const meanMpg = (tanks: typeof cleanTanks) =>
+    tanks.length ? tanks.reduce((sum, f) => sum + (f.mpg as number), 0) / tanks.length : null;
+  const tripMpg = meanMpg(cleanTanks.filter((f) => tripStopIds.has(f.id)));
+  const everydayMpg = meanMpg(cleanTanks.filter((f) => !tripStopIds.has(f.id)));
+  const tripDistance = trips.reduce((sum, t) => sum + t.distance, 0);
   const pricePoints = series
     .filter((f) => typeof f.pricePerGallon === 'number' && inPeriod(f.date, periods.current))
     .map((f) => ({ date: f.date, value: f.pricePerGallon as number }));
@@ -403,6 +415,61 @@ export default function Reports() {
           <p className="reports__empty">No priced fillups in this range.</p>
         )}
       </ReportCard>
+
+      {/* Road trips: bursts of fillups far faster than this vehicle's usual
+          pace (see src/lib/trips.ts). Hidden until there's ever been one. */}
+      {allTrips.length > 0 && (
+        <ReportCard title="Road trips" detailLabel="">
+          {trips.length ? (
+            <>
+              <div className="reports__kpis">
+                <div className="kpi kpi--lead">
+                  <span className="kpi__value">{trips.length}</span>
+                  <span className="kpi__label">Trip{trips.length === 1 ? '' : 's'}</span>
+                </div>
+                <div className="kpi">
+                  <span className="kpi__value">
+                    {tripDistance.toLocaleString()}
+                    <small> {u.dist}</small>
+                  </span>
+                  <span className="kpi__label">On trips</span>
+                </div>
+                {s.miles ? (
+                  <div className="kpi">
+                    <span className="kpi__value">{Math.round((100 * tripDistance) / s.miles)}%</span>
+                    <span className="kpi__label">Of {u.distLong}</span>
+                  </div>
+                ) : null}
+              </div>
+              {tripMpg !== null && everydayMpg !== null && (
+                <p className="reports__aside">
+                  {tripMpg.toFixed(1)} {u.economy} on trips vs. {everydayMpg.toFixed(1)} everyday
+                </p>
+              )}
+              <ul className="trip-list">
+                {trips.map((t) => (
+                  <li key={t.id} className="trip-list__item">
+                    <span className="trip-list__dates">
+                      {shortDate(t.startDate)} – {shortDate(t.endDate, true)}
+                    </span>
+                    <span className="trip-list__headline">
+                      {t.avgMpg !== null ? `${t.avgMpg.toFixed(1)} ${u.economy}` : ''}
+                    </span>
+                    <span className="trip-list__sub">
+                      {t.distance.toLocaleString()} {u.dist} · {t.calendarDays} days · {t.stops} stops
+                    </span>
+                    <span className="trip-list__sub trip-list__cost">
+                      {t.fuelCost > 0 ? money(t.fuelCost, u.currency) : ''}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p className="reports__empty">No road trips in this range.</p>
+          )}
+        </ReportCard>
+      )}
     </div>
   );
 }
