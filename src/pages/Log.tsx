@@ -5,9 +5,10 @@ import { db } from '../db';
 import CheckEngineIcon from '../components/CheckEngineIcon';
 import { useVehicles } from '../lib/VehicleContext';
 import { unitsFor } from '../lib/units';
-import { amount } from '../lib/reportFormat';
+import { amount, shortDate } from '../lib/reportFormat';
 import { computeLifetimeMpgStats, computeMpgSeries } from '../lib/calc';
 import { useInfiniteScroll } from '../lib/useInfiniteScroll';
+import { detectTrips, tripRoles, type Trip } from '../lib/trips';
 import { computeReminders, describeDueIn, latestOdometer } from '../lib/maintenance';
 import type { Fillup, FillupWithMpg, MaintenanceRecord, ServiceSchedule } from '../types';
 import './Log.css';
@@ -34,11 +35,24 @@ type TimelineEntry =
   | { kind: 'fillup'; date: string; odometer: number; fillup: FillupWithMpg }
   | { kind: 'service'; date: string; odometer: number; record: MaintenanceRecord };
 
-type TimelineRow =
+/**
+ * How a row sits on a trip's highlighted stretch of the timeline rail:
+ * 'head' starts it at the trip header's dot, 'through' runs it the row's full
+ * height, 'end' stops it at the row's dot (the fillup the trip started from).
+ */
+type TripRail = 'head' | 'through' | 'end' | undefined;
+
+type TimelineRow = { rail?: TripRail } & (
   | { type: 'month'; key: string; label: string }
-  | { type: 'fillup'; key: string; fillup: FillupWithMpg }
+  | { type: 'trip'; key: string; trip: Trip }
+  | { type: 'fillup'; key: string; fillup: FillupWithMpg; inTrip: boolean }
   | { type: 'service'; key: string; record: MaintenanceRecord }
-  | { type: 'ghost'; key: string; fillup: FillupWithMpg; mode: 'confirmed' | 'suggested' };
+  | { type: 'ghost'; key: string; fillup: FillupWithMpg; mode: 'confirmed' | 'suggested' }
+);
+
+function railClass(rail: TripRail) {
+  return rail ? ` trip-rail trip-rail--${rail}` : '';
+}
 
 async function confirmMissed(fillupId: string) {
   const f = await db.fillups.get(fillupId);
@@ -115,8 +129,10 @@ export default function Log() {
   const shownVehicleId = snapshot?.vehicleId ?? null;
   const reminders = computeReminders(schedules, records, latestOdometer(fillups, records));
 
+  const series = computeMpgSeries(fillups);
+  const roles = tripRoles(detectTrips(series).trips);
   const timeline: TimelineEntry[] = [
-    ...computeMpgSeries(fillups).map((fillup): TimelineEntry => ({
+    ...series.map((fillup): TimelineEntry => ({
       kind: 'fillup',
       date: fillup.date,
       odometer: fillup.odometer,
@@ -140,19 +156,33 @@ export default function Log() {
 
   const rows: TimelineRow[] = [];
   let lastMonth = '';
+  // Newest first, so a trip opens at its last stop and closes at the fillup
+  // it started from; every row in between sits on the highlighted rail.
+  let onTrip = false;
+  const push = (row: TimelineRow) => rows.push(onTrip ? { ...row, rail: 'through' } : row);
   for (const entry of visibleItems) {
     const id = entry.kind === 'fillup' ? entry.fillup.id : entry.record.id;
     const month = monthLabel(entry.date);
     if (month !== lastMonth) {
-      rows.push({ type: 'month', key: `month-${id}`, label: month });
+      push({ type: 'month', key: `month-${id}`, label: month });
       lastMonth = month;
     }
     if (entry.kind === 'service') {
-      rows.push({ type: 'service', key: id, record: entry.record });
+      push({ type: 'service', key: id, record: entry.record });
       continue;
     }
     const f = entry.fillup;
-    rows.push({ type: 'fillup', key: f.id, fillup: f });
+    const tripRole = roles.get(f.id);
+    if (tripRole?.role === 'end') {
+      rows.push({ type: 'trip', key: `trip-${tripRole.trip.id}`, trip: tripRole.trip, rail: 'head' });
+      onTrip = true;
+    }
+    if (tripRole?.role === 'start') {
+      onTrip = false;
+      rows.push({ type: 'fillup', key: f.id, fillup: f, inTrip: true, rail: 'end' });
+    } else {
+      push({ type: 'fillup', key: f.id, fillup: f, inTrip: !!tripRole });
+    }
     if (f.missedFillup) {
       rows.push({ type: 'ghost', key: `${f.id}-ghost`, fillup: f, mode: 'confirmed' });
     } else if (f.mpgOutlier && !f.outlierAcknowledged) {
@@ -262,8 +292,24 @@ export default function Log() {
         {rows.map((row) => {
           if (row.type === 'month') {
             return (
-              <div key={row.key} className="timeline__month">
+              <div key={row.key} className={`timeline__month${railClass(row.rail)}`}>
                 {row.label}
+              </div>
+            );
+          }
+
+          if (row.type === 'trip') {
+            const t = row.trip;
+            return (
+              <div key={row.key} className={`timeline__row timeline__trip${railClass(row.rail)}`}>
+                <div className="timeline__dot timeline__dot--trip-head" />
+                <span className="timeline__trip-title">
+                  <span aria-hidden="true">🛣️</span> Road trip
+                </span>
+                <span className="timeline__trip-meta">
+                  {shortDate(t.startDate)} – {shortDate(t.endDate)} · {t.distance.toLocaleString()} {u.dist} ·{' '}
+                  {t.stops} stops{t.avgMpg !== null ? ` · ${t.avgMpg.toFixed(1)} ${u.economy}` : ''}
+                </span>
               </div>
             );
           }
@@ -271,7 +317,7 @@ export default function Log() {
           if (row.type === 'ghost') {
             const f = row.fillup;
             return (
-              <div key={row.key} className="timeline__row timeline__row--ghost">
+              <div key={row.key} className={`timeline__row timeline__row--ghost${railClass(row.rail)}`}>
                 <div className="timeline__dot timeline__dot--ghost" />
                 <div className={`ghost-card ${row.mode === 'confirmed' ? 'ghost-card--static' : ''}`}>
                   {row.mode === 'confirmed' ? (
@@ -301,7 +347,7 @@ export default function Log() {
           if (row.type === 'service') {
             const r = row.record;
             return (
-              <div key={row.key} className="timeline__row">
+              <div key={row.key} className={`timeline__row${railClass(row.rail)}`}>
                 <div className="timeline__dot timeline__dot--service" />
                 <Link
                   to={`/service/${r.id}`}
@@ -325,8 +371,8 @@ export default function Log() {
 
           const f = row.fillup;
           return (
-            <div key={row.key} className="timeline__row">
-              <div className="timeline__dot" />
+            <div key={row.key} className={`timeline__row${railClass(row.rail)}`}>
+              <div className={`timeline__dot${row.inTrip ? ' timeline__dot--trip' : ''}`} />
               <Link
                 to={`/fillup/${f.id}`}
                 className="timeline__card timeline__entry card"

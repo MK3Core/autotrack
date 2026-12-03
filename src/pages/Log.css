@@ -406,3 +406,73 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+
+/* ---- Road trips ------------------------------------------------------------
+   A detected trip (see src/lib/trips.ts) gets a header above its last stop,
+   teal dots on its fillups, and a teal stretch of the timeline rail from the
+   header down to the fillup it started from. The rail segment is drawn over
+   the timeline's own border, and each row's segment also covers the margin
+   below it so the stretch reads as one line. */
+
+.timeline__dot--trip {
+  background: var(--trip);
+}
+
+.timeline__trip {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.35rem 0 0.1rem;
+}
+
+.timeline__dot--trip-head {
+  top: 0.45rem;
+  background: var(--trip);
+  box-shadow: 0 0 0 3px rgba(46, 196, 182, 0.25);
+}
+
+.timeline__trip-title {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--trip);
+}
+
+.timeline__trip-meta {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.trip-rail {
+  position: relative;
+}
+
+.trip-rail::before {
+  content: '';
+  position: absolute;
+  left: calc(-1.1rem - 2px);
+  width: 2px;
+  top: 0;
+  bottom: -0.75rem;
+  background: var(--trip);
+  pointer-events: none;
+}
+
+/* Month labels sit flush with the rail and have their own margins. */
+.timeline__month.trip-rail::before {
+  left: -2px;
+  top: -2rem;
+}
+
+/* From the header's dot (top + half its 13px box) down. */
+.trip-rail--head::before {
+  top: calc(0.45rem + 6.5px);
+}
+
+/* Down to the start fillup's dot, and no further. */
+.trip-rail--end::before {
+  bottom: auto;
+  height: calc(1.2rem + 6.5px);
+}

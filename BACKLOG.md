@@ -485,3 +485,26 @@ Still open:
   fold depreciation into cost of ownership.
 - Comparing vehicles side by side.
 - Service spending by service type (oil, tires, brakes).
+
+## Road trips: naming, merging and tuning
+
+Detection shipped in v0.4.9 (`src/lib/trips.ts`): a gap between fillups is
+trip driving when its pace is at least 4x the vehicle's median pace and it
+covers at least half a median fill's distance; 3+ fillups joined by such gaps
+make a trip. It's computed, never stored. `scripts/check-trips.ts` checks it
+against the sample C4S export (4 trips). Deferred:
+
+- **User overrides.** Name a trip ("The move"), dismiss a false positive, or
+  merge/split trips. Needs a stored table (a new Dexie version) and a section
+  in the CSV export/import so overrides survive a round trip.
+- **Out-and-back trips** with a stay in the middle show as two trips; joining
+  them automatically would be a guess, so it waits for merging.
+- **Rolling baseline.** "Usual pace" is the whole history's median. After a
+  move or a new commute it may want a trailing window (e.g. 12 months).
+- **Day trips.** Two-fill runs (one fast gap) are detected but hidden.
+- **Arrival miles.** A trip ends at its last fuel stop, so the leg after it
+  isn't counted; it only shows up at the next fillup at home.
+- **Track days** (many short-distance fills in a day or two) are excluded by
+  the distance rule; they could become their own "event" tag.
+- **Tuning on a one-way move.** Validate against a real cross-country move
+  with overnight stops before adjusting the constants.
