@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { v4 as uuidv4 } from 'uuid';
 import { db } from '../db';
-import BackButton from '../components/BackButton';
+import FormHeader from '../components/FormHeader';
 import { useVehicles } from '../lib/VehicleContext';
 import { unitsFor } from '../lib/units';
 import {
@@ -217,9 +217,9 @@ export default function ServiceForm() {
 
   return (
     <div>
-      <BackButton fallback="/" />
+      <FormHeader formId="service-form" />
       <h2>{existing ? 'Edit Service' : 'Add Service'}</h2>
-      <form className="service-form card" onSubmit={handleSubmit}>
+      <form id="service-form" className="service-form card" onSubmit={handleSubmit}>
         <label>
           Vehicle
           <select value={vehicleId} onChange={(e) => setVehicleId(e.target.value)} required>
@@ -374,16 +374,13 @@ export default function ServiceForm() {
           <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
         </label>
 
-        <div className="service-form__actions">
-          <button type="submit" className="btn-primary">
-            {existing ? 'Save Changes' : 'Save Service'}
-          </button>
-          {existing && (
+        {existing && (
+          <div className="service-form__actions">
             <button type="button" className="btn-danger" onClick={handleDelete}>
               Delete
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </form>
     </div>
   );

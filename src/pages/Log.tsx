@@ -304,7 +304,7 @@ export default function Log() {
               <div key={row.key} className={`timeline__row timeline__trip${railClass(row.rail)}`}>
                 <div className="timeline__dot timeline__dot--trip-head" />
                 <span className="timeline__trip-title">
-                  <span aria-hidden="true">🛣️</span> Road trip
+                  Road trip
                 </span>
                 <span className="timeline__trip-meta">
                   {shortDate(t.startDate)} – {shortDate(t.endDate)} · {t.distance.toLocaleString()} {u.dist} ·{' '}
