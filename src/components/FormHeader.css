@@ -1,0 +1,25 @@
+.form-header {
+  position: sticky;
+  top: -1rem;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  /* Bleed over the pane's side padding so scrolled content doesn't peek out
+     beside the header, and start flush with the top of the pane. */
+  margin: -1rem -1rem 0.25rem;
+  padding: 1rem 1rem 0.5rem;
+  background: var(--bg);
+}
+
+.form-header .back-button {
+  margin-bottom: 0;
+}
+
+.form-header__save {
+  min-height: 44px;
+  border-radius: 999px;
+  padding: 0.5rem 1.4rem;
+  font-size: 0.9rem;
+}

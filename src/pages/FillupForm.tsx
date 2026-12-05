@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { v4 as uuidv4 } from 'uuid';
 import { db } from '../db';
-import BackButton from '../components/BackButton';
+import FormHeader from '../components/FormHeader';
 import { useVehicles } from '../lib/VehicleContext';
 import { unitsFor } from '../lib/units';
 import { computeThirdValue } from '../lib/calc';
@@ -148,13 +148,29 @@ export default function FillupForm() {
     navigate('/');
   }
 
+  // The keyboard's Enter key steps through odometer → total → volume → price
+  // instead of submitting the form half-filled; on the last one it just closes
+  // the keyboard. Saving is the header button.
+  const odometerRef = useRef<HTMLInputElement>(null);
+  const totalCostRef = useRef<HTMLInputElement>(null);
+  const gallonsRef = useRef<HTMLInputElement>(null);
+  const pricePerGallonRef = useRef<HTMLInputElement>(null);
+  function enterTo(next: React.RefObject<HTMLInputElement | null> | null) {
+    return (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      if (next) next.current?.focus();
+      else e.currentTarget.blur();
+    };
+  }
+
   const filledCount = TRIANGLE_FIELDS.filter((f) => values[f] !== undefined).length;
 
   return (
     <div>
-      <BackButton fallback="/" />
+      <FormHeader formId="fillup-form" />
       <h2>{existing ? 'Edit Fillup' : 'Add Fillup'}</h2>
-      <form className="fillup-form card" onSubmit={handleSubmit}>
+      <form id="fillup-form" className="fillup-form card" onSubmit={handleSubmit}>
         <label>
           Vehicle
           <select value={vehicleId} onChange={(e) => setVehicleId(e.target.value)} required>
@@ -186,6 +202,9 @@ export default function FillupForm() {
             type="number"
             inputMode="decimal"
             step="0.1"
+            ref={odometerRef}
+            enterKeyHint="next"
+            onKeyDown={enterTo(totalCostRef)}
             value={odometer}
             onChange={(e) => setOdometer(e.target.value)}
             required
@@ -199,6 +218,9 @@ export default function FillupForm() {
             <input
               type="text"
               inputMode="decimal"
+              ref={totalCostRef}
+              enterKeyHint="next"
+              onKeyDown={enterTo(gallonsRef)}
               value={
                 totalCostFocused
                   ? totalCostDraft
@@ -218,23 +240,29 @@ export default function FillupForm() {
             />
           </label>
           <label>
-            Price / {u.vol} ({u.cur})
-            <input
-              type="number"
-              inputMode="decimal"
-              step="0.001"
-              value={values.pricePerGallon ?? ''}
-              onChange={(e) => handleTriangleChange('pricePerGallon', e.target.value)}
-            />
-          </label>
-          <label>
             {u.volTitle}
             <input
               type="number"
               inputMode="decimal"
               step="0.001"
+              ref={gallonsRef}
+              enterKeyHint="next"
+              onKeyDown={enterTo(pricePerGallonRef)}
               value={values.gallons ?? ''}
               onChange={(e) => handleTriangleChange('gallons', e.target.value)}
+            />
+          </label>
+          <label>
+            Price / {u.vol} ({u.cur})
+            <input
+              type="number"
+              inputMode="decimal"
+              step="0.001"
+              ref={pricePerGallonRef}
+              enterKeyHint="done"
+              onKeyDown={enterTo(null)}
+              value={values.pricePerGallon ?? ''}
+              onChange={(e) => handleTriangleChange('pricePerGallon', e.target.value)}
             />
           </label>
         </fieldset>
@@ -286,16 +314,13 @@ export default function FillupForm() {
           <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
         </label>
 
-        <div className="fillup-form__actions">
-          <button type="submit" className="btn-primary">
-            {existing ? 'Save Changes' : 'Save Fillup'}
-          </button>
-          {existing && (
+        {existing && (
+          <div className="fillup-form__actions">
             <button type="button" className="btn-danger" onClick={handleDelete}>
               Delete
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </form>
     </div>
   );
